@@ -1,0 +1,7 @@
+{
+  "budget": 10,
+  "symbol": "BTCUSDT",
+  "mode": "paper",
+  "telegram_token": "ВАШ_ТОКЕН_ОТ_BotFather",
+  "telegram_chat_id": "ВАШ_ID_ЧАТА"
+}
