@@ -1,28 +1,46 @@
-// bot.js - Режим "Офлайн" (для сетей с блокировками API)
+// bot.js - Реальная работа с ценой BTC (через http модуль)
 // Запуск: node bot.js
 
-const config = require('./config.json'); 
+const http = require('http');
+const config = require('./config.json');
 
-console.log("🚀 Запуск бота в ОФЛАЙН-режиме...");
-console.log("⚠️ Внешние API (Binance/CoinGecko) недоступны в вашей сети.");
-console.log("💰 Используется условная цена BTC для демонстрации работы бота.");
+console.log("🚀 Запуск бота с realesnymi ценами...");
 
-const currentPrice = 66000; // Условная цена на данный момент
+const options = {
+  hostname: 'api.binance.com',
+  path: '/api/v3/ticker/price?symbol=BTCUSDT',
+  method: 'GET'
+};
 
-// Выводим цену в консоль
-console.log(`💰 Текущая цена BTC: $${currentPrice}`);
+const req = http.request(options, (res) => {
+  let data = '';
+  res.on('data', (chunk) => { data += chunk; });
+  res.on('end', () => {
+    try {
+      const parsed = JSON.parse(data);
+      console.log(`💰 Текущая цена BTC: $${parsed.price}`);
+      
+      // Попытка отправить сообщение в Telegram (если настроены данные)
+      if (config.telegram_bot_token && config.telegram_chat_id && config.telegram_bot_token !== "ВАШ_ТОКЕН_ОТ_BotFather") {
+        const apiUrl = `https://api.telegram.org/bot${config.telegram_bot_token}/sendMessage`;
+        const sendReq = http.request({
+          hostname: 'api.telegram.org',
+          path: `/bot${config.telegram_bot_token}/sendMessage`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        }, (sendRes) => {
+          let sendData = '';
+          sendRes.on('data', (chunk) => { sendData += chunk; });
+          sendRes.on('end', () => console.log("📤 Сообщение отправлено в Telegram"));
+        });
+        sendReq.write(JSON.stringify({ chat_id: config.telegram_chat_id, text: `💰 BTC Price Update: $${parsed.price} USD` }));
+        sendReq.end();
+      } else {
+        console.log("⚠️ Настройка Telegram: проверьте config.json, чтобы включить alerts.");
+      }
+    } catch (e) { console.error("❌ Ошибка парсинга:", e.message); }
+  });
+});
 
-// Блок отправки в Telegram (только если токены введены реально, а не placeholder)
-// Проверяем, не оставили ли мы placeholder-значения
-const placeholder = "ВАШ_ТОКЕН_ОТ_BotFather";
-
-if (config.telegram_bot_token !== placeholder && config.telegram_chat_id) {
-    // Если токены введены, пытаемся отправить сообщение (теоретически, если сеть быстрая для TG)
-    // Но так как сеть блокирует Binance, TG, скорее всего, тоже может страдать, 
-    // поэтому просто выводим в консоль, что быт мог бы отправить:
-    console.log("📝 Настроены токены Telegram. Сообщение о цене было бы отправлено здесь.");
-} else {
-    console.log("📝 Настройка Telegram: В config.json оставлены placeholder. Введите реальные токены, чтобы включить alerts.");
-}
-
-console.log("✅ Бот запущен. Он работает локально. Для остановки нажмите Ctrl+C.");
+req.on('error', (e) => { console.error("❌ Сетевая ошибка:", e.message); });
+req.end();
